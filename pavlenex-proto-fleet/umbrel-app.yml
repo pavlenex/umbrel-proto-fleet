@@ -45,9 +45,9 @@ support: https://github.com/pavlenex/umbrel-proto-fleet/issues
 
 port: 4400
 gallery:
-  - https://raw.githubusercontent.com/pavlenex/umbrel-proto-fleet/main/assets/gallery-1.png
-  - https://raw.githubusercontent.com/pavlenex/umbrel-proto-fleet/main/assets/gallery-2.png
-  - https://raw.githubusercontent.com/pavlenex/umbrel-proto-fleet/main/assets/gallery-3.png
+  - https://raw.githubusercontent.com/pavlenex/umbrel-proto-fleet/main/assets/dashboard-1.png
+  - https://raw.githubusercontent.com/pavlenex/umbrel-proto-fleet/main/assets/performance-2.png
+  - https://raw.githubusercontent.com/pavlenex/umbrel-proto-fleet/main/assets/telemetry-3.png
 path: ""
 
 defaultUsername: ""
