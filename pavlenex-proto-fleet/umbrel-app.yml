@@ -4,7 +4,7 @@ storage:
   dataRoot: data
 category: bitcoin
 name: Proto Fleet
-version: "ed2ac82"
+version: "ed2ac82-patch.1"
 tagline: Open-source Bitcoin ASIC miner fleet management
 icon: https://raw.githubusercontent.com/pavlenex/umbrel-proto-fleet/main/assets/icon.svg
 description: >-
@@ -25,7 +25,17 @@ description: >-
   - Real-time hashrate, temperature, fan, power, and efficiency telemetry stored locally in TimescaleDB
 
   - Ordered mining pool configuration and verification across single miners or groups
-releaseNotes: ""
+releaseNotes: >-
+  Nightly build from `main`.
+
+
+  - Version: `nightly-20261204-ed2ac821677d`
+  - Build date: `2026-12-04T04:11:13Z`
+  - Commit: `ed2ac821677d82d177d9d5a9dc6ec87f8ebcbf6e`
+  - Workflow run: https://github.com/block/proto-fleet/actions/runs/47264677861
+
+
+  Nightly releases are immutable prereleases. Use the `nightly` installer channel to resolve the latest successful nightly build.
 
 developer: Block, Inc.
 website: https://proto.xyz

@@ -6,7 +6,7 @@ services:
   # and Plex). Only nginx port 4400 listens on the host; fleetd (:14000) and
   # TimescaleDB (:15432) bind strictly to 127.0.0.1 loopback.
   web:
-    image: ghcr.io/pavlenex/umbrel-proto-fleet/client:ed2ac82@sha256:202f35c6a38ea3ed6ef95387363176a95d72c31f457ef3f42e3c16418e011e98
+    image: ghcr.io/pavlenex/umbrel-proto-fleet/client:ed2ac82-patch.1@sha256:41839286c8223b3fea0a2cc774e0002e9ee0ec4399046e7584232c8295832fcb
     restart: on-failure
     stop_grace_period: 30s
     network_mode: host
@@ -17,7 +17,7 @@ services:
       FLEET_API_UPSTREAM: "127.0.0.1:14000"
 
   api:
-    image: ghcr.io/pavlenex/umbrel-proto-fleet/api:ed2ac82@sha256:9e3d68ee48dc2e7ebecc58acb8dd206f552807e355feb8e0e686294632aea20b
+    image: ghcr.io/pavlenex/umbrel-proto-fleet/api:ed2ac82-patch.1@sha256:99dc24a1aea4ea30e33ae376819e245dc24a673fd2fc4ba6d9ca254b370857b1
     restart: on-failure
     stop_grace_period: 30s
     init: true
@@ -59,7 +59,7 @@ services:
       - ${APP_DATA_DIR}/data/logs:/app/logs
 
   db:
-    image: ghcr.io/pavlenex/umbrel-proto-fleet/timescaledb:ed2ac82@sha256:ce7a63ec0ccafe8ed58d75c8faf364d55be8b5d26a07053c11ff331cb58daaa3
+    image: ghcr.io/pavlenex/umbrel-proto-fleet/timescaledb:ed2ac82-patch.1@sha256:ce7a63ec0ccafe8ed58d75c8faf364d55be8b5d26a07053c11ff331cb58daaa3
     restart: on-failure
     stop_grace_period: 1m
     shm_size: "128mb"
