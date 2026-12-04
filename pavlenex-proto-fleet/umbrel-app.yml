@@ -8,6 +8,11 @@ version: "ed2ac82"
 tagline: Open-source Bitcoin ASIC miner fleet management
 icon: https://raw.githubusercontent.com/pavlenex/umbrel-proto-fleet/main/assets/icon.svg
 description: >-
+  Unofficial, community-maintained open-source Umbrel package for Proto Fleet.
+  This package is not affiliated with, endorsed by, or officially supported by Block, Inc.
+  All packaging definitions and container build workflows are open source at github.com/pavlenex/umbrel-proto-fleet.
+
+
   Proto Fleet is an open-source Bitcoin miner fleet management application developed by Block.
   Discover, pair, monitor, and configure Bitcoin ASIC miners on your local network from one browser dashboard.
 
@@ -26,7 +31,7 @@ developer: Block, Inc.
 website: https://proto.xyz
 dependencies: []
 repo: https://github.com/block/proto-fleet
-support: https://github.com/block/proto-fleet/issues
+support: https://github.com/pavlenex/umbrel-proto-fleet/issues
 
 port: 4400
 gallery:

@@ -1,21 +1,28 @@
-name: Publish Multi-Arch Umbrel Images
+name: Sync & Publish Multi-Arch Umbrel Release
 
 on:
+  schedule:
+    # Automatically check block/proto-fleet for new stable releases daily at 06:00 UTC.
+    - cron: "0 6 * * *"
   workflow_dispatch:
     inputs:
       upstream_tag:
-        description: "Upstream block/proto-fleet release or nightly tag"
-        required: true
-        default: "nightly-20261204-ed2ac821677d"
+        description: "Optional block/proto-fleet tag (leave empty to check latest stable release >= v0.7.0)"
+        required: false
+        default: ""
         type: string
       image_tag:
-        description: "Published GHCR image tag (release version or short commit SHA)"
-        required: true
-        default: "ed2ac82"
+        description: "Optional GHCR/manifest version override (auto-derived from upstream_tag when empty)"
+        required: false
+        default: ""
         type: string
 
+concurrency:
+  group: sync-umbrel-release
+  cancel-in-progress: false
+
 permissions:
-  contents: read
+  contents: write
   packages: write
 
 env:
@@ -24,8 +31,32 @@ env:
   BUILDX_NO_DEFAULT_ATTESTATIONS: "1"
 
 jobs:
+  resolve-release:
+    name: Check Upstream Release
+    runs-on: ubuntu-latest
+    outputs:
+      should_build: ${{ steps.check.outputs.should_build }}
+      upstream_tag: ${{ steps.check.outputs.upstream_tag }}
+      image_tag: ${{ steps.check.outputs.image_tag }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve target upstream tag
+        id: check
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INPUT_UPSTREAM_TAG: ${{ inputs.upstream_tag }}
+          INPUT_IMAGE_TAG: ${{ inputs.image_tag }}
+        run: |
+          ./scripts/resolve-upstream-release.py \
+            --upstream-tag "${INPUT_UPSTREAM_TAG}" \
+            --image-tag "${INPUT_IMAGE_TAG}"
+
   build-arch:
     name: Build & Push (${{ matrix.arch }})
+    needs: [resolve-release]
+    if: needs.resolve-release.outputs.should_build == 'true'
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: true
@@ -45,7 +76,7 @@ jobs:
 
       - name: Download & verify upstream release bundle (${{ matrix.arch }})
         env:
-          UPSTREAM_TAG: ${{ inputs.upstream_tag }}
+          UPSTREAM_TAG: ${{ needs.resolve-release.outputs.upstream_tag }}
           ARCH: ${{ matrix.arch }}
         run: |
           set -euo pipefail
@@ -60,8 +91,8 @@ jobs:
 
       - name: Load & push multi-arch candidate images (${{ matrix.arch }})
         env:
-          UPSTREAM_TAG: ${{ inputs.upstream_tag }}
-          IMAGE_TAG: ${{ inputs.image_tag }}
+          UPSTREAM_TAG: ${{ needs.resolve-release.outputs.upstream_tag }}
+          IMAGE_TAG: ${{ needs.resolve-release.outputs.image_tag }}
           ARCH: ${{ matrix.arch }}
           SOURCE_URL: "https://github.com/${{ github.repository }}"
         run: |
@@ -116,11 +147,16 @@ jobs:
           docker buildx build --provenance=false --sbom=false --push \
             -t "${PREFIX}/client:${IMAGE_TAG}-${ARCH}" /tmp/build-web
 
-  merge-manifests:
-    name: Create Multi-Arch Manifest Lists
-    needs: [build-arch]
+  merge-and-commit:
+    name: Publish Manifests & Auto-Update App Store
+    needs: [resolve-release, build-arch]
     runs-on: ubuntu-latest
     steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
 
@@ -131,15 +167,20 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Merge amd64 + arm64 manifests and print digests
+      - name: Merge multi-arch manifests & commit updated digests
         env:
-          IMAGE_TAG: ${{ inputs.image_tag }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          UPSTREAM_TAG: ${{ needs.resolve-release.outputs.upstream_tag }}
+          IMAGE_TAG: ${{ needs.resolve-release.outputs.image_tag }}
         run: |
           set -euo pipefail
           REPO_LC="$(printf '%s' "${REPO_SLUG}" | tr '[:upper:]' '[:lower:]')"
           PREFIX="${REGISTRY}/${REPO_LC}"
-          echo "### Published Multi-Arch Images" >> "$GITHUB_STEP_SUMMARY"
+
+          echo "### Published Multi-Arch Images (${UPSTREAM_TAG})" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
+
+          declare -A PINNED
           for IMG in api client timescaledb; do
             FULL="${PREFIX}/${IMG}:${IMAGE_TAG}"
             docker buildx imagetools create \
@@ -149,6 +190,29 @@ jobs:
             RAW="$(docker buildx imagetools inspect "${FULL}")"
             echo "$RAW"
             DIGEST="$(printf '%s\n' "$RAW" | awk '/^Digest:/ { print $2; exit }')"
-            echo "PINNED_IMAGE=${FULL}@${DIGEST}"
-            echo "- \`${FULL}@${DIGEST}\`" >> "$GITHUB_STEP_SUMMARY"
+            PINNED["$IMG"]="${FULL}@${DIGEST}"
+            echo "- \`${PINNED[$IMG]}\`" >> "$GITHUB_STEP_SUMMARY"
           done
+
+          NOTES_FILE="/tmp/release-notes.txt"
+          gh api "repos/block/proto-fleet/releases/tags/${UPSTREAM_TAG}" --jq '.body // ""' > "$NOTES_FILE" 2>/dev/null || : > "$NOTES_FILE"
+
+          ./scripts/update-manifest.py \
+            --app-dir pavlenex-proto-fleet \
+            --upstream-tag "${UPSTREAM_TAG}" \
+            --version "${IMAGE_TAG}" \
+            --api-image "${PINNED[api]}" \
+            --client-image "${PINNED[client]}" \
+            --db-image "${PINNED[timescaledb]}" \
+            --release-notes-file "$NOTES_FILE"
+
+          if git diff --quiet; then
+            echo "Manifests already up to date."
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .upstream-tag pavlenex-proto-fleet/docker-compose.yml pavlenex-proto-fleet/umbrel-app.yml
+          git commit -s -m "chore(release): update Proto Fleet to ${UPSTREAM_TAG}"
+          git push origin HEAD:main
