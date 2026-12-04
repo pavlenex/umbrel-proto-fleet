@@ -15,8 +15,8 @@ Once installed, click **Open** to create your local administrator account in the
 
 ## Architecture & Verifiability
 
-- **`web`** (`ghcr.io/pavlenex/umbrel-proto-fleet/client`): Nginx serving the prebuilt ProtoFleet React UI over HTTP behind Umbrel's `app_proxy` and proxying `/api-proxy/*` to `api:4000`.
-- **`api`** (`ghcr.io/pavlenex/umbrel-proto-fleet/api`): `fleetd` + bundled device plugins (`proto`, `antminer`, `asicrs`), sized with Proto Fleet's `mini` resource profile for 4–8 GB Umbrel hardware.
+- **`web`** (`ghcr.io/pavlenex/umbrel-proto-fleet/client`): Nginx serving the prebuilt ProtoFleet React UI on port `4400` (fronted by umbrelOS HTTP/HTTPS) and proxying `/api-proxy/*` over loopback to `127.0.0.1:14000`.
+- **`api`** (`ghcr.io/pavlenex/umbrel-proto-fleet/api`): `fleetd` + bundled device plugins (`proto`, `antminer`, `asicrs`) running with host networking so automatic LAN subnet discovery finds miners out of the box (API bound strictly to `127.0.0.1:14000`, DB bound strictly to `127.0.0.1:15432`), sized with Proto Fleet's `mini` profile for 4–8 GB Umbrel hardware.
 - **`db`** (`ghcr.io/pavlenex/umbrel-proto-fleet/timescaledb`): PostgreSQL 18 + TimescaleDB storing local miner state and time-series telemetry under `${APP_DATA_DIR}/data/postgres`.
 - **Reproducible supply chain**: Multi-arch (`linux/amd64` + `linux/arm64`) images are built in public GitHub Actions ([`.github/workflows/publish-images.yml`](.github/workflows/publish-images.yml)) directly from SHA-256-verified `block/proto-fleet` release bundles and pinned by `@sha256:` manifest-list digests.
 - **Zero-config per-install secrets**: Database password, JWT signing secret, and the 32-byte AES-256-GCM master encryption key are derived deterministically on your Umbrel device via `derive_entropy` in [`pavlenex-proto-fleet/exports.sh`](pavlenex-proto-fleet/exports.sh).

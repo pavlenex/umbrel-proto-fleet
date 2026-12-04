@@ -131,7 +131,7 @@ jobs:
           printf '%s\n' \
             '#!/bin/sh' \
             'set -eu' \
-            'sed "s|localhost:4000|${FLEET_API_UPSTREAM:-localhost:4000}|g" /etc/nginx/nginx.http.conf.orig > /etc/nginx/conf.d/default.conf' \
+            'sed -e "s|listen 80;|listen ${FLEET_HTTP_PORT:-80};|g" -e "s|localhost:4000|${FLEET_API_UPSTREAM:-localhost:4000}|g" /etc/nginx/nginx.http.conf.orig > /etc/nginx/conf.d/default.conf' \
             > /tmp/build-web/15-render-upstream.sh
           chmod +x /tmp/build-web/15-render-upstream.sh
           printf '%s\n' \
@@ -141,7 +141,7 @@ jobs:
             "RUN rm -f /etc/nginx/conf.d/default.conf" \
             "COPY nginx.http.conf.orig /etc/nginx/nginx.http.conf.orig" \
             "COPY 15-render-upstream.sh /docker-entrypoint.d/15-render-upstream.sh" \
-            "ENV FLEET_API_UPSTREAM=\"localhost:4000\"" \
+            "ENV FLEET_HTTP_PORT=\"80\" FLEET_API_UPSTREAM=\"localhost:4000\"" \
             "EXPOSE 80" \
             > /tmp/build-web/Dockerfile
           docker buildx build --provenance=false --sbom=false --push \

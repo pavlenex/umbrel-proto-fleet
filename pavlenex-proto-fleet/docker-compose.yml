@@ -1,38 +1,40 @@
 version: "3.7"
 
 services:
-  app_proxy:
-    environment:
-      APP_HOST: pavlenex-proto-fleet_web_1
-      APP_PORT: 80
-
+  # Host networking is required so fleetd sees the Umbrel device's physical LAN
+  # subnet for automatic Bitcoin ASIC miner discovery (same pattern as Home Assistant
+  # and Plex). Only nginx port 4400 listens on the host; fleetd (:14000) and
+  # TimescaleDB (:15432) bind strictly to 127.0.0.1 loopback.
   web:
     image: ghcr.io/pavlenex/umbrel-proto-fleet/client:ed2ac82@sha256:202f35c6a38ea3ed6ef95387363176a95d72c31f457ef3f42e3c16418e011e98
     restart: on-failure
     stop_grace_period: 30s
+    network_mode: host
     depends_on:
       - api
     environment:
-      FLEET_API_UPSTREAM: "pavlenex-proto-fleet_api_1:4000"
+      FLEET_HTTP_PORT: "4400"
+      FLEET_API_UPSTREAM: "127.0.0.1:14000"
 
   api:
     image: ghcr.io/pavlenex/umbrel-proto-fleet/api:ed2ac82@sha256:9e3d68ee48dc2e7ebecc58acb8dd206f552807e355feb8e0e686294632aea20b
     restart: on-failure
     stop_grace_period: 30s
     init: true
+    network_mode: host
     cap_drop:
       - NET_RAW
     depends_on:
       - db
     environment:
       LOG_LEVEL: "INFO"
-      HTTP_LISTEN_ADDRESS: "0.0.0.0:4000"
+      HTTP_LISTEN_ADDRESS: "127.0.0.1:14000"
       SESSION_COOKIE_SECURE: "false"
-      HTTP_TRUSTED_PROXY_CIDRS: "127.0.0.1/32,::1/128,${NETWORK_IP}/16"
+      HTTP_TRUSTED_PROXY_CIDRS: "127.0.0.1/32,::1/128"
       AUTH_CLIENT_EXPIRATION_PERIOD: "24h"
       AUTH_CLIENT_SECRET_KEY: "${APP_PAVLENEX_PROTO_FLEET_AUTH_SECRET}"
       ENCRYPT_SERVICE_MASTER_KEY: "${APP_PAVLENEX_PROTO_FLEET_MASTER_KEY}"
-      DB_ADDRESS: "pavlenex-proto-fleet_db_1:5432"
+      DB_ADDRESS: "127.0.0.1:15432"
       DB_NAME: "fleet"
       DB_USERNAME: "fleet"
       DB_PASSWORD: "${APP_PAVLENEX_PROTO_FLEET_DB_PASSWORD}"
@@ -61,6 +63,8 @@ services:
     restart: on-failure
     stop_grace_period: 1m
     shm_size: "128mb"
+    ports:
+      - "127.0.0.1:15432:5432"
     environment:
       POSTGRES_DB: "fleet"
       POSTGRES_USER: "fleet"
