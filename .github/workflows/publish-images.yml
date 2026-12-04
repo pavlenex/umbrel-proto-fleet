@@ -21,6 +21,7 @@ permissions:
 env:
   REGISTRY: ghcr.io
   REPO_SLUG: ${{ github.repository }}
+  BUILDX_NO_DEFAULT_ATTESTATIONS: "1"
 
 jobs:
   build-arch:
@@ -79,8 +80,8 @@ jobs:
             "LABEL org.opencontainers.image.source=\"${SOURCE_URL}\"" \
             "LABEL org.opencontainers.image.description=\"Proto Fleet TimescaleDB for Umbrel (${UPSTREAM_TAG})\"" \
             > /tmp/build-db/Dockerfile
-          docker build -t "${PREFIX}/timescaledb:${IMAGE_TAG}-${ARCH}" /tmp/build-db
-          docker push "${PREFIX}/timescaledb:${IMAGE_TAG}-${ARCH}"
+          docker buildx build --provenance=false --sbom=false --push \
+            -t "${PREFIX}/timescaledb:${IMAGE_TAG}-${ARCH}" /tmp/build-db
 
           # 2. Fleet API + plugins
           mkdir -p /tmp/build-api
@@ -90,8 +91,8 @@ jobs:
             "LABEL org.opencontainers.image.source=\"${SOURCE_URL}\"" \
             "LABEL org.opencontainers.image.description=\"Proto Fleet API and plugins for Umbrel (${UPSTREAM_TAG})\"" \
             > /tmp/build-api/Dockerfile
-          docker build -t "${PREFIX}/api:${IMAGE_TAG}-${ARCH}" /tmp/build-api
-          docker push "${PREFIX}/api:${IMAGE_TAG}-${ARCH}"
+          docker buildx build --provenance=false --sbom=false --push \
+            -t "${PREFIX}/api:${IMAGE_TAG}-${ARCH}" /tmp/build-api
 
           # 3. Fleet Client (HTTP nginx with configurable FLEET_API_UPSTREAM)
           mkdir -p /tmp/build-web
@@ -112,8 +113,8 @@ jobs:
             "ENV FLEET_API_UPSTREAM=\"localhost:4000\"" \
             "EXPOSE 80" \
             > /tmp/build-web/Dockerfile
-          docker build -t "${PREFIX}/client:${IMAGE_TAG}-${ARCH}" /tmp/build-web
-          docker push "${PREFIX}/client:${IMAGE_TAG}-${ARCH}"
+          docker buildx build --provenance=false --sbom=false --push \
+            -t "${PREFIX}/client:${IMAGE_TAG}-${ARCH}" /tmp/build-web
 
   merge-manifests:
     name: Create Multi-Arch Manifest Lists
